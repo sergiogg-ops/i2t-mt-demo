@@ -1,0 +1,53 @@
+# Launch everything:        docker compose up --build
+# Only one side (e.g. when front and back are on different machines):
+#   GPU machine:            docker compose up --build back
+#   frontend machine:       docker compose up --build front
+#
+# Settings come from .env next to this file (see README).
+
+services:
+  back:
+    build: ./back
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fixed inside the container; change the published port with BACK_PORT.
+      HOST: 0.0.0.0
+      PORT: 8000
+      PROMPT: /app/prompt.txt
+    ports:
+      - "${BACK_PORT:-8000}:8000"
+    volumes:
+      # Prompt file is mounted so it can be edited without rebuilding.
+      - ${PROMPT_FILE:-./back/prmpt.txt}:/app/prompt.txt:ro
+      # Downloaded model weights survive container restarts.
+      - hf-cache:/cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/languages')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10m  # first start downloads the model
+      retries: 3
+    restart: unless-stopped
+
+  front:
+    build: ./front
+    environment:
+      # Backend URL as reached from the user's browser (not from this container).
+      API_URL: ${API_URL:-http://localhost:8000}
+      FRONT_HOST: 0.0.0.0
+      FRONT_PORT: 5500
+    ports:
+      - "${FRONT_PORT:-5500}:5500"
+    restart: unless-stopped
+
+volumes:
+  hf-cache:

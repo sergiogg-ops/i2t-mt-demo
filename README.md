@@ -44,3 +44,25 @@ Then open `http://<front-host>:5500`. Alternatives:
 - Override per visit with `?api=http://backend-host:8000` in the page URL.
 
 The backend URL must be reachable **from the user's browser**, not just from the frontend machine.
+
+## Docker
+
+Requires Docker Compose; the backend also needs an NVIDIA GPU with the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) installed.
+
+```bash
+docker compose up --build          # backend + frontend on this machine
+docker compose up --build back     # only the backend (GPU machine)
+docker compose up --build front    # only the frontend
+```
+
+Compose reads `.env` next to `docker-compose.yml`. Besides the variables above:
+
+| Variable | Default | Description |
+|---|---|---|
+| `BACK_PORT` | `8000` | Host port published for the backend |
+| `FRONT_PORT` | `5500` | Host port published for the frontend |
+| `API_URL` | `http://localhost:8000` | Backend URL as seen from the browser; must match the backend host and `BACK_PORT` |
+| `PROMPT_FILE` | `./back/prmpt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
+
+Model weights are cached in the `hf-cache` volume, so only the first start downloads them.
