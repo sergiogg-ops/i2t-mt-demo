@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image-to-Text MT Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Image-to-Text Translation</h1>
+
+    <section class="langs">
+      <label>Source language
+        <input id="src-lang" list="lang-list" value="Chinese">
+      </label>
+      <label>Target language
+        <input id="tgt-lang" list="lang-list" value="English">
+      </label>
+      <datalist id="lang-list">
+        <option value="English"><option value="Spanish"><option value="French">
+        <option value="German"><option value="Italian"><option value="Portuguese">
+        <option value="Catalan"><option value="Chinese"><option value="Japanese">
+      </datalist>
+    </section>
+
+    <label id="drop-zone" for="file-input">
+      <input id="file-input" type="file" accept="image/*" hidden>
+      <img id="preview" alt="" hidden>
+      <span id="drop-hint">Click or drop an image here</span>
+    </label>
+
+    <button id="translate-btn" disabled>Translate</button>
+
+    <section>
+      <h2>Result</h2>
+      <div id="status"></div>
+      <pre id="output"></pre>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
