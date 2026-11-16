@@ -3,6 +3,12 @@
 Usage:
     API_URL=http://backend-host:8000 python serve.py [--host 0.0.0.0] [--port 5500]
 
+Settings are read from the environment or from a .env file (front/.env, then
+the repository root .env); real environment variables take precedence:
+    API_URL      backend URL as seen from the user's browser
+    FRONT_HOST   listen address (default 0.0.0.0)
+    FRONT_PORT   listen port (default 5500)
+
 If API_URL is set, /config.js is generated from it; otherwise the config.js
 file in this directory is served as is. Any other static web server
 (nginx, Apache, ...) also works: just edit config.js.
@@ -15,6 +21,19 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 FRONT_DIR = Path(__file__).resolve().parent
+
+
+def load_env_files():
+    """Minimal .env loader (KEY=VALUE lines) so this script needs no dependencies."""
+    for env_file in (FRONT_DIR / ".env", FRONT_DIR.parent / ".env"):
+        if not env_file.is_file():
+            continue
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.removeprefix("export ").split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -33,9 +52,10 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
+    load_env_files()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
-    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5500)))
+    parser.add_argument("--host", default=os.environ.get("FRONT_HOST", "0.0.0.0"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("FRONT_PORT", 5500)))
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.host, args.port), partial(Handler, directory=str(FRONT_DIR)))

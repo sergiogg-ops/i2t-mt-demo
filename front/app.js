@@ -9,11 +9,11 @@ const fileInput = document.getElementById("file-input");
 const dropZone = document.getElementById("drop-zone");
 const preview = document.getElementById("preview");
 const dropHint = document.getElementById("drop-hint");
-const translateBtn = document.getElementById("translate-btn");
 const srcLang = document.getElementById("src-lang");
 const tgtLang = document.getElementById("tgt-lang");
 const statusEl = document.getElementById("status");
 const output = document.getElementById("output");
+const copyBtn = document.getElementById("copy-btn");
 
 let currentFile = null;
 
@@ -47,24 +47,35 @@ function selectFile(file) {
   preview.src = URL.createObjectURL(file);
   preview.hidden = false;
   dropHint.hidden = true;
-  translateBtn.disabled = false;
   translate(); // send immediately on upload
 }
 
+// Only the latest request matters: a new upload or language change cancels
+// the one in flight so a stale response can't overwrite the newer result.
+let inFlight = null;
+
 async function translate() {
   if (!currentFile) return;
+
+  inFlight?.abort();
+  const controller = new AbortController();
+  inFlight = controller;
 
   const form = new FormData();
   form.append("image", currentFile);
   form.append("src_lang", srcLang.value);
   form.append("tgt_lang", tgtLang.value);
 
-  translateBtn.disabled = true;
   output.textContent = "";
+  copyBtn.disabled = true;
   setStatus("Translating…");
 
   try {
-    const res = await fetch(`${API_URL}/translate`, { method: "POST", body: form });
+    const res = await fetch(`${API_URL}/translate`, {
+      method: "POST",
+      body: form,
+      signal: controller.signal,
+    });
     if (!res.ok) throw new Error(`Server returned ${res.status}: ${await res.text()}`);
 
     // Accept either JSON ({"text": ...}) or a plain-text body.
@@ -77,16 +88,53 @@ async function translate() {
       text = await res.text();
     }
     output.textContent = text;
+    copyBtn.disabled = !text;
     setStatus("");
   } catch (err) {
+    if (err.name === "AbortError") return; // superseded by a newer request
     setStatus(`Error: ${err.message}`, true);
   } finally {
-    translateBtn.disabled = false;
+    if (inFlight === controller) inFlight = null;
   }
 }
 
+// navigator.clipboard only exists in secure contexts (HTTPS or localhost);
+// fall back to execCommand when the page is served over plain HTTP.
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    if (!document.execCommand("copy")) throw new Error("copy command failed");
+  } finally {
+    ta.remove();
+  }
+}
+
+let copyResetTimer;
+copyBtn.addEventListener("click", async () => {
+  try {
+    await copyText(output.textContent);
+    copyBtn.textContent = "Copied!";
+  } catch {
+    copyBtn.textContent = "Failed";
+  }
+  clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+});
+
 fileInput.addEventListener("change", () => selectFile(fileInput.files[0]));
-translateBtn.addEventListener("click", translate);
+// Re-translate the current image when a language changes.
+srcLang.addEventListener("change", translate);
+tgtLang.addEventListener("change", translate);
 
 ["dragenter", "dragover"].forEach((ev) =>
   dropZone.addEventListener(ev, (e) => {

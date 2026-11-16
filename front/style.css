@@ -64,3 +64,13 @@ button:disabled { background: #9aa9d6; cursor: default; }
   font-family: inherit;
   font-size: 1rem;
 }
+
+.output-box { position: relative; }
+.output-box #output { padding-right: 76px; }
+#copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: .85rem;
+}

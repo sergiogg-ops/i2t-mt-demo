@@ -35,6 +35,9 @@ cd front
 API_URL=http://backend-host:8000 python serve.py --port 5500
 ```
 
+`API_URL`, `FRONT_HOST` and `FRONT_PORT` (default `5500`) can also be put in
+`front/.env` or the root `.env`; real environment variables take precedence.
+
 Then open `http://<front-host>:5500`. Alternatives:
 
 - Set `apiUrl` in `front/config.js` and serve the folder with any static server (nginx, `python -m http.server`, ...).

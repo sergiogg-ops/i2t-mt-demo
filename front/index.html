@@ -25,12 +25,13 @@
       <span id="drop-hint">Click or drop an image here</span>
     </label>
 
-    <button id="translate-btn" disabled>Translate</button>
-
     <section>
       <h2>Result</h2>
       <div id="status"></div>
-      <pre id="output"></pre>
+      <div class="output-box">
+        <pre id="output"></pre>
+        <button id="copy-btn" type="button" title="Copy to clipboard" disabled>Copy</button>
+      </div>
     </section>
   </main>
   <script src="config.js"></script>
