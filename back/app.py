@@ -2,12 +2,10 @@ import io
 import os
 import threading
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import fastapi
 from fastapi import File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from PIL import Image, UnidentifiedImageError
 
@@ -27,7 +25,21 @@ if not PROMPT:
 with open(PROMPT, "r", encoding="utf-8") as f:
     PROMPT = f.read().strip()
 
-FRONT_DIR = Path(__file__).resolve().parent.parent / "front"
+# Allowed languages, as names passed verbatim to the prompt.
+LANGUAGES = [
+    lang.strip()
+    for lang in os.environ.get(
+        "LANGUAGES",
+        "English,Spanish,French,German,Italian,Portuguese,Catalan,Chinese,Japanese",
+    ).split(",")
+    if lang.strip()
+]
+DEFAULT_SRC_LANG = os.environ.get("DEFAULT_SRC_LANG", "Chinese")
+DEFAULT_TGT_LANG = os.environ.get("DEFAULT_TGT_LANG", "English")
+
+# Origins (scheme://host:port) allowed to call the API from a browser, comma-separated.
+# "*" allows any origin; restrict it to the frontend's URL in deployment.
+CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 model: core.QwenVL | None = None
 # The model is shared GPU state: serialize generation across requests.
@@ -48,13 +60,22 @@ async def lifespan(app: fastapi.FastAPI):
 
 app = fastapi.FastAPI(lifespan=lifespan)
 
-# Allows the frontend to be served from a different origin (e.g. another port).
+# The frontend is served separately (possibly from another machine).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/languages")
+def languages():
+    return {
+        "languages": LANGUAGES,
+        "default_src": DEFAULT_SRC_LANG if DEFAULT_SRC_LANG in LANGUAGES else LANGUAGES[0],
+        "default_tgt": DEFAULT_TGT_LANG if DEFAULT_TGT_LANG in LANGUAGES else LANGUAGES[-1],
+    }
 
 
 # Sync endpoint: FastAPI runs it in a worker thread, so the blocking
@@ -62,9 +83,16 @@ app.add_middleware(
 @app.post("/translate")
 def translate(
     image: UploadFile = File(...),
-    src_lang: str | None = Form(None),
-    tgt_lang: str | None = Form(None),
+    src_lang: str = Form(...),
+    tgt_lang: str = Form(...),
 ):
+    for name, value in (("src_lang", src_lang), ("tgt_lang", tgt_lang)):
+        if value not in LANGUAGES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported {name} '{value}'. Allowed: {', '.join(LANGUAGES)}.",
+            )
+
     try:
         img = Image.open(io.BytesIO(image.file.read())).convert("RGB")
     except UnidentifiedImageError:
@@ -74,11 +102,6 @@ def translate(
         text = model.generate([img], src_lang, tgt_lang)[0]
 
     return {"text": text.strip()}
-
-
-# Serve the frontend at / (registered last so it doesn't shadow /translate).
-if FRONT_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=FRONT_DIR, html=True), name="front")
 
 
 if __name__ == "__main__":

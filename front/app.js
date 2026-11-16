@@ -1,8 +1,9 @@
-// Backend URL. Defaults to the origin serving this page (the backend serves
-// the frontend); override with ?api=http://host:port in the page URL.
-const API_URL =
+// Backend URL: ?api=http://host:port in the page URL, else config.js.
+const API_URL = (
   new URLSearchParams(location.search).get("api") ||
-  (location.protocol.startsWith("http") ? location.origin : "http://localhost:8000");
+  window.APP_CONFIG?.apiUrl ||
+  "http://localhost:8000"
+).replace(/\/+$/, "");
 
 const fileInput = document.getElementById("file-input");
 const dropZone = document.getElementById("drop-zone");
@@ -15,6 +16,21 @@ const statusEl = document.getElementById("status");
 const output = document.getElementById("output");
 
 let currentFile = null;
+
+// Populate the language dropdowns from the backend's allowed list.
+async function loadLanguages() {
+  try {
+    const res = await fetch(`${API_URL}/languages`);
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const { languages, default_src, default_tgt } = await res.json();
+    for (const [select, def] of [[srcLang, default_src], [tgtLang, default_tgt]]) {
+      select.replaceChildren(...languages.map((l) => new Option(l, l, false, l === def)));
+    }
+  } catch (err) {
+    setStatus(`Could not load languages: ${err.message}`, true);
+  }
+}
+loadLanguages();
 
 function setStatus(msg, isError = false) {
   statusEl.textContent = msg;
@@ -40,8 +56,8 @@ async function translate() {
 
   const form = new FormData();
   form.append("image", currentFile);
-  form.append("src_lang", srcLang.value.trim());
-  form.append("tgt_lang", tgtLang.value.trim());
+  form.append("src_lang", srcLang.value);
+  form.append("tgt_lang", tgtLang.value);
 
   translateBtn.disabled = true;
   output.textContent = "";

@@ -12,16 +12,11 @@
 
     <section class="langs">
       <label>Source language
-        <input id="src-lang" list="lang-list" value="Chinese">
+        <select id="src-lang"></select>
       </label>
       <label>Target language
-        <input id="tgt-lang" list="lang-list" value="English">
+        <select id="tgt-lang"></select>
       </label>
-      <datalist id="lang-list">
-        <option value="English"><option value="Spanish"><option value="French">
-        <option value="German"><option value="Italian"><option value="Portuguese">
-        <option value="Catalan"><option value="Chinese"><option value="Japanese">
-      </datalist>
     </section>
 
     <label id="drop-zone" for="file-input">
@@ -38,6 +33,7 @@
       <pre id="output"></pre>
     </section>
   </main>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

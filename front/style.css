@@ -21,7 +21,7 @@ h2 { margin: 0 0 8px; font-size: 1.1rem; }
 
 .langs { display: flex; gap: 12px; flex-wrap: wrap; }
 .langs label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; font-size: .9rem; }
-.langs input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+.langs select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; background: #fff; }
 
 #drop-zone {
   display: flex;

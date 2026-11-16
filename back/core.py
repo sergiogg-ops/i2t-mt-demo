@@ -116,7 +116,7 @@ class QwenVL:
             images=batch,
             return_tensors="pt", 
             padding="longest"
-        )
+        ).to(self.device)
         generated = self.model.generate(
             input_ids=tok_inputs["input_ids"],
             attention_mask=tok_inputs["attention_mask"],
