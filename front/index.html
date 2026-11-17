@@ -3,29 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Image-to-Text MT Demo</title>
+  <title>Image-to-Text Translation · ValgrAI · PRHLT</title>
+  <link rel="icon" type="image/svg+xml" href="assets/valgrai/Icono%20valgrAi_Positivo_cuadrado.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo logo-valgrai" href="https://valgrai.es" target="_blank" rel="noopener">
+        <img src="assets/valgrai/Marca%20valgrAI%2Bclaim%20horizontal_Positivo.svg"
+             alt="ValgrAI – Valencian Graduate School and Research Network of Artificial Intelligence">
+      </a>
+      <a class="logo logo-prhlt" href="https://www.prhlt.upv.es" target="_blank" rel="noopener">
+        <img src="assets/prhlt_logo.png"
+             alt="PRHLT – Pattern Recognition and Human Language Technology Research Center">
+      </a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>Image-to-Text Translation</h1>
+      <p>Upload an image with text to get its translation.</p>
+    </div>
+  </section>
+
   <main>
-    <h1>Image-to-Text Translation</h1>
+    <div class="card">
+      <section class="langs">
+        <label>Source language
+          <select id="src-lang"></select>
+        </label>
+        <span class="lang-arrow" aria-hidden="true">→</span>
+        <label>Target language
+          <select id="tgt-lang"></select>
+        </label>
+      </section>
 
-    <section class="langs">
-      <label>Source language
-        <select id="src-lang"></select>
+      <label id="drop-zone" for="file-input">
+        <input id="file-input" type="file" accept="image/*" hidden>
+        <img id="preview" alt="" hidden>
+        <span id="drop-hint">
+          <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+                  d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+          </svg>
+          <span>Click or drop an image here</span>
+        </span>
       </label>
-      <label>Target language
-        <select id="tgt-lang"></select>
-      </label>
-    </section>
+    </div>
 
-    <label id="drop-zone" for="file-input">
-      <input id="file-input" type="file" accept="image/*" hidden>
-      <img id="preview" alt="" hidden>
-      <span id="drop-hint">Click or drop an image here</span>
-    </label>
-
-    <section>
+    <section class="card result">
       <h2>Result</h2>
       <div id="status"></div>
       <div class="output-box">
@@ -34,6 +62,13 @@
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    Valencian Graduate School and Research Network of Artificial Intelligence
+    <span class="sep">·</span>
+    Pattern Recognition and Human Language Technology Research Center
+  </footer>
+
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
