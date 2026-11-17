@@ -13,7 +13,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY app.py core.py ./
-COPY prmpt.txt prompt.txt
+COPY prompt.txt prompt.txt
 
 ENV HOST=0.0.0.0 \
     PORT=8000 \
