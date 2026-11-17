@@ -63,6 +63,6 @@ Compose reads `.env` next to `docker-compose.yml`. Besides the variables above:
 | `BACK_PORT` | `8000` | Host port published for the backend |
 | `FRONT_PORT` | `5500` | Host port published for the frontend |
 | `API_URL` | `http://localhost:8000` | Backend URL as seen from the browser; must match the backend host and `BACK_PORT` |
-| `PROMPT_FILE` | `./back/prmpt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
+| `PROMPT_FILE` | `./back/prompt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
 
 Model weights are cached in the `hf-cache` volume, so only the first start downloads them.

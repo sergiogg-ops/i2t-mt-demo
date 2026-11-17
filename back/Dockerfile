@@ -12,7 +12,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY app.py core.py prmpt.txt ./
+COPY app.py core.py ./
+COPY prompt.txt prompt.txt
 
 ENV HOST=0.0.0.0 \
     PORT=8000 \

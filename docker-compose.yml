@@ -20,7 +20,7 @@ services:
       - "${BACK_PORT:-8000}:8000"
     volumes:
       # Prompt file is mounted so it can be edited without rebuilding.
-      - ${PROMPT_FILE:-./back/prmpt.txt}:/app/prompt.txt:ro
+      - ${PROMPT_FILE:-./back/prompt.txt}:/app/prompt.txt:ro
       # Downloaded model weights survive container restarts.
       - hf-cache:/cache/huggingface
     deploy:
