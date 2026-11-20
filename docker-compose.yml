@@ -44,9 +44,11 @@ services:
       # Backend URL as reached from the user's browser (not from this container).
       API_URL: ${API_URL:-http://localhost:8000}
       FRONT_HOST: 0.0.0.0
-      FRONT_PORT: 5500
+      # Same port inside and outside the container, so the startup log shows
+      # the address to open.
+      FRONT_PORT: ${FRONT_PORT:-5500}
     ports:
-      - "${FRONT_PORT:-5500}:5500"
+      - "${FRONT_PORT:-5500}:${FRONT_PORT:-5500}"
     restart: unless-stopped
 
 volumes:
