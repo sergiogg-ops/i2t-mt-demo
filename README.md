@@ -56,7 +56,16 @@ docker compose up --build back     # only the backend (GPU machine)
 docker compose up --build front    # only the frontend
 ```
 
-Compose reads `.env` next to `docker-compose.yml`. Besides the variables above:
+Compose takes settings from the shell and from the `.env` next to
+`docker-compose.yml`, which is optional. `back/.env` and `front/.env` are only read
+when running without Docker; to use one with compose, pass it explicitly:
+
+```bash
+docker compose --env-file back/.env up --build back
+API_URL=http://backend-host:8000 docker compose up front   # shell values win
+```
+
+Besides the variables above:
 
 | Variable | Default | Description |
 |---|---|---|

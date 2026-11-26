@@ -14,12 +14,19 @@ import torch
 
 load_dotenv()
 
-PORT = int(os.environ.get("PORT", 8000))
-TOKEN = os.environ.get("HF_TOKEN")
-MODEL_NAME = os.environ.get("MODEL_NAME", "Qwen/Qwen3.5-4B")
-DEVICE = os.environ.get("DEVICE") or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-MAX_LENGTH = int(os.environ.get("MAX_LENGTH", 512))
-PROMPT = os.environ.get("PROMPT")
+
+def env(name: str, default: str | None = None) -> str | None:
+    """Environment variable, treating empty values as unset (docker compose
+    passes unset variables through as empty strings)."""
+    return os.environ.get(name) or default
+
+
+PORT = int(env("PORT", 8000))
+TOKEN = env("HF_TOKEN")
+MODEL_NAME = env("MODEL_NAME", "Qwen/Qwen3.5-4B")
+DEVICE = env("DEVICE") or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+MAX_LENGTH = int(env("MAX_LENGTH", 512))
+PROMPT = env("PROMPT")
 if not PROMPT:
     raise ValueError("Environment variable 'PROMPT' is not set, please specify a prompt for the model.")
 with open(PROMPT, "r", encoding="utf-8") as f:
@@ -28,18 +35,18 @@ with open(PROMPT, "r", encoding="utf-8") as f:
 # Allowed languages, as names passed verbatim to the prompt.
 LANGUAGES = [
     lang.strip()
-    for lang in os.environ.get(
+    for lang in env(
         "LANGUAGES",
         "English,Spanish,French,German,Italian,Portuguese,Catalan,Chinese,Japanese",
     ).split(",")
     if lang.strip()
 ]
-DEFAULT_SRC_LANG = os.environ.get("DEFAULT_SRC_LANG", "Chinese")
-DEFAULT_TGT_LANG = os.environ.get("DEFAULT_TGT_LANG", "English")
+DEFAULT_SRC_LANG = env("DEFAULT_SRC_LANG", "Chinese")
+DEFAULT_TGT_LANG = env("DEFAULT_TGT_LANG", "English")
 
 # Origins (scheme://host:port) allowed to call the API from a browser, comma-separated.
 # "*" allows any origin; restrict it to the frontend's URL in deployment.
-CORS_ORIGINS = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
+CORS_ORIGINS = [o.strip() for o in env("CORS_ORIGINS", "*").split(",") if o.strip()]
 
 model: core.QwenVL | None = None
 # The model is shared GPU state: serialize generation across requests.
@@ -107,4 +114,4 @@ def translate(
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host=os.environ.get("HOST", "0.0.0.0"), port=PORT)
+    uvicorn.run(app, host=env("HOST", "0.0.0.0"), port=PORT)

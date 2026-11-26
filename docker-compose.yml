@@ -3,15 +3,24 @@
 #   GPU machine:            docker compose up --build back
 #   frontend machine:       docker compose up --build front
 #
-# Settings come from .env next to this file (see README).
+# Settings come from the shell or from .env next to this file (optional).
+# To use a per-service file instead:  docker compose --env-file back/.env up back
 
 services:
   back:
     build: ./back
-    # Short form for compatibility with older Docker Compose versions;
-    # .env must exist (it holds HF_TOKEN, MODEL_NAME, ...).
-    env_file: .env
     environment:
+      # Taken from the shell or from the .env next to this file (optional);
+      # use `docker compose --env-file back/.env ...` to read another file.
+      # Unset values reach the app as empty and fall back to its defaults.
+      HF_TOKEN: ${HF_TOKEN:-}
+      MODEL_NAME: ${MODEL_NAME:-}
+      DEVICE: ${DEVICE:-}
+      MAX_LENGTH: ${MAX_LENGTH:-}
+      LANGUAGES: ${LANGUAGES:-}
+      DEFAULT_SRC_LANG: ${DEFAULT_SRC_LANG:-}
+      DEFAULT_TGT_LANG: ${DEFAULT_TGT_LANG:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Fixed inside the container; change the published port with BACK_PORT.
       HOST: 0.0.0.0
       PORT: 8000
