@@ -8,9 +8,9 @@
 services:
   back:
     build: ./back
-    env_file:
-      - path: .env
-        required: false
+    # Short form for compatibility with older Docker Compose versions;
+    # .env must exist (it holds HF_TOKEN, MODEL_NAME, ...).
+    env_file: .env
     environment:
       # Fixed inside the container; change the published port with BACK_PORT.
       HOST: 0.0.0.0
