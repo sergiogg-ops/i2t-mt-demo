@@ -145,8 +145,8 @@ class QwenVL:
 
 class M2M100Model:
     def __init__(self, model_name, device=None, max_length=512, **kargs):
-        self.model = M2M100ForConditionalGeneration.from_pretrained("facebook/m2m100_1.2B")
-        self.tokenizer = M2M100Tokenizer.from_pretrained("facebook/m2m100_1.2B")
+        self.model = M2M100ForConditionalGeneration.from_pretrained(model_name)
+        self.tokenizer = M2M100Tokenizer.from_pretrained(self.model)
 
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.model.to(self.device)
@@ -154,7 +154,7 @@ class M2M100Model:
 
     def generate(self, batch, src_lang, tgt_lang, **kwargs):
         self.tokenizer.src_lang = src_lang
-        encoded = self.tokenizer(batch, return_tensors="pt")
+        encoded = self.tokenizer(batch, return_tensors="pt").to(self.device)
         generated_tokens = self.model.generate(**encoded, forced_bos_token_id=self.tokenizer.get_lang_id(tgt_lang))
         gen_txt = self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)
         return gen_txt
