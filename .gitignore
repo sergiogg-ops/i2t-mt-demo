@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Model weights (multi-GB): kept out of git, mounted into Docker via MODELS_DIR.
+back/checkpoints/
+*.zip
