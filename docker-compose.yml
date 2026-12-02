@@ -14,7 +14,10 @@ services:
       # use `docker compose --env-file back/.env ...` to read another file.
       # Unset values reach the app as empty and fall back to its defaults.
       HF_TOKEN: ${HF_TOKEN:-}
-      MODEL_NAME: ${MODEL_NAME:-}
+      # Hub ids, or local models as "checkpoints/<dir>" (see MODELS_DIR below).
+      IMG_MODEL_NAME: ${IMG_MODEL_NAME:-}
+      TEXT_MODEL_NAME: ${TEXT_MODEL_NAME:-}
+      PIVOT_LANGUAGE: ${PIVOT_LANGUAGE:-}
       DEVICE: ${DEVICE:-}
       MAX_LENGTH: ${MAX_LENGTH:-}
       LANGUAGES: ${LANGUAGES:-}
@@ -30,6 +33,10 @@ services:
     volumes:
       # Prompt file is mounted so it can be edited without rebuilding.
       - ${PROMPT_FILE:-./back/prompt.txt}:/app/prompt.txt:ro
+      # Local models (fine-tuned checkpoints, merged LoRAs, ...). Refer to them
+      # as "checkpoints/<dir>" in IMG_MODEL_NAME / TEXT_MODEL_NAME, the same
+      # path that works without Docker when they live in back/checkpoints.
+      - ${MODELS_DIR:-./back/checkpoints}:/app/checkpoints:ro
       # Downloaded model weights survive container restarts.
       - hf-cache:/cache/huggingface
     deploy:

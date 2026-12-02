@@ -17,7 +17,9 @@ Configured through environment variables / `back/.env`:
 | Variable | Default | Description |
 |---|---|---|
 | `PROMPT` | *(required)* | Path to the prompt file (uses `{source_lang}` / `{target_lang}`) |
-| `MODEL_NAME` | `Qwen/Qwen3.5-4B` | Hugging Face model |
+| `IMG_MODEL_NAME` | `Qwen/Qwen3.5-4B` | Image model (reads the image, translates into the pivot language) |
+| `TEXT_MODEL_NAME` | `facebook/m2m100_1.2B` | Text MT model (pivot language → target language) |
+| `PIVOT_LANGUAGE` | `English` | Intermediate language between the two models |
 | `HF_TOKEN` | – | Hugging Face token |
 | `DEVICE` | `cuda` if available | Torch device |
 | `MAX_LENGTH` | `512` | Max new tokens |
@@ -73,5 +75,12 @@ Besides the variables above:
 | `FRONT_PORT` | `5500` | Host port published for the frontend |
 | `API_URL` | `http://localhost:8000` | Backend URL as seen from the browser; must match the backend host and `BACK_PORT` |
 | `PROMPT_FILE` | `./back/prompt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
+| `MODELS_DIR` | `./back/checkpoints` | Host folder with local models, mounted at `/app/checkpoints` |
+
+Model names are Hugging Face Hub ids or local directories. Keep local models in
+`back/checkpoints/` (or point `MODELS_DIR` at another folder) and refer to them as
+`checkpoints/<dir>`, e.g. `TEXT_MODEL_NAME=checkpoints/m2m_exp1/merged`; that path
+works both with and without Docker. A LoRA adapter must be merged first:
+`python back/merge_lora.py back/checkpoints/<exp>/final`.
 
 Model weights are cached in the `hf-cache` volume, so only the first start downloads them.
