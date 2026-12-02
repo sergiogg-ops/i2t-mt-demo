@@ -146,7 +146,7 @@ class QwenVL:
 class M2M100Model:
     def __init__(self, model_name, device=None, max_length=512, **kargs):
         self.model = M2M100ForConditionalGeneration.from_pretrained(model_name)
-        self.tokenizer = M2M100Tokenizer.from_pretrained(self.model)
+        self.tokenizer = M2M100Tokenizer.from_pretrained(model_name)
 
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.model.to(self.device)
