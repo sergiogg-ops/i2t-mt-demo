@@ -23,7 +23,9 @@ def env(name: str, default: str | None = None) -> str | None:
 
 PORT = int(env("PORT", 8000))
 TOKEN = env("HF_TOKEN")
-MODEL_NAME = env("MODEL_NAME", "Qwen/Qwen3.5-4B")
+IMG_MODEL_NAME = env("IMG_MODEL_NAME", "Qwen/Qwen3.5-4B")
+TEXT_MODEL_NAME = env("TEXT_MODEL_NAME", "facebook/m2m100_1.2B")
+PIVOT_LANGUAGE = env("PIVOT_LANGUAGE", "English")
 DEVICE = env("DEVICE") or torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_LENGTH = int(env("MAX_LENGTH", 512))
 PROMPT = env("PROMPT")
@@ -55,12 +57,13 @@ model_lock = threading.Lock()
 @asynccontextmanager
 async def lifespan(app: fastapi.FastAPI):
     global model
-    model = core.QwenVL(
-        model_name=MODEL_NAME,
+    model = core.CoreModel(
+        img_model_name=IMG_MODEL_NAME,
+        text_model_name=TEXT_MODEL_NAME,
         prompt=PROMPT,
+        pivot_lang=PIVOT_LANGUAGE,
         device=DEVICE,
         max_length=MAX_LENGTH,
-        token=TOKEN,
     )
     yield
 

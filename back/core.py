@@ -1,8 +1,21 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-from transformers import AutoProcessor, AutoModelForMultimodalLM, LogitsProcessorList
+from transformers import AutoProcessor, AutoModelForMultimodalLM, M2M100ForConditionalGeneration, M2M100Tokenizer
 from PIL import Image
 import torch
+
+LANG2CODE = {
+    "English": "en",
+    "Spanish": "es",
+    "French": "fr",
+    "German": "de",
+    "Italian": "it",
+    "Portuguese": "pt",
+    "Catalan": "ca",
+    "Valencian": "ca",
+    "Chinese": "zh",
+    "Japanese": "ja",
+}
 
 class Prompter(ABC):
     def __init__(self):
@@ -84,7 +97,7 @@ class QwenVL:
     def get_tokenizer(self):
         return self.processor.tokenizer
 
-    def encode_chat_template(self, prompt, img, feedback=None):
+    def encode_chat_template(self, prompt, img):
         user_msg = [
             {
                 "role": "system",
@@ -108,9 +121,9 @@ class QwenVL:
         )
         return p_text
 
-    def generate(self, batch, src_lang, tgt_lang, logits_processor=None, feedback=None, **kwargs):
+    def generate(self, batch, src_lang, tgt_lang,**kwargs):
         prompt = self.prompter.format(src_lang, tgt_lang)
-        chat_sources = [self.encode_chat_template(prompt, x, feedback=feedback) for x in batch]
+        chat_sources = [self.encode_chat_template(prompt, x) for x in batch]
         tok_inputs = self.processor(
             text=chat_sources, 
             images=batch,
@@ -123,10 +136,39 @@ class QwenVL:
             mm_token_type_ids=tok_inputs.get("mm_token_type_ids"),
             image_grid_thw= tok_inputs.get("image_grid_thw"),
             pixel_values=tok_inputs.get("pixel_values"),
-            logits_processor=LogitsProcessorList(logits_processor or []),
             max_new_tokens=self.max_length,
             do_sample=False,
         )
         new_tokens = self.prompter.clean_toks(tok_inputs["input_ids"], generated)
         gen_txt = self.processor.tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
         return gen_txt
+
+class M2M100Model:
+    def __init__(self, model_name, device=None, max_length=512, **kargs):
+        self.model = M2M100ForConditionalGeneration.from_pretrained("facebook/m2m100_1.2B")
+        self.tokenizer = M2M100Tokenizer.from_pretrained("facebook/m2m100_1.2B")
+
+        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        self.model.to(self.device)
+        self.max_length = max_length
+
+    def generate(self, batch, src_lang, tgt_lang, **kwargs):
+        self.tokenizer.src_lang = src_lang
+        encoded = self.tokenizer(batch, return_tensors="pt")
+        generated_tokens = self.model.generate(**encoded, forced_bos_token_id=self.tokenizer.get_lang_id(tgt_lang))
+        gen_txt = self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)
+        return gen_txt
+
+class CoreModel:
+    def __init__(self, img_model_name, text_model_name, prompt, pivot_lang="English", device=None, max_length=512):
+        self.img_model = QwenVL(img_model_name, prompt, device=device, max_length=max_length)
+        self.text_model = M2M100Model(text_model_name, device=device, max_length=max_length)
+        self.pivot_lang = pivot_lang
+
+    def generate(self, batch, src_lang, tgt_lang, **kwargs):
+        # First, use the image model to generate text
+        img_generated = self.img_model.generate(batch, src_lang, self.pivot_lang, **kwargs)
+
+        # Then, use the text model to translate the generated text
+        translated = self.text_model.generate(img_generated, LANG2CODE.get(self.pivot_lang), LANG2CODE.get(tgt_lang))
+        return translated
