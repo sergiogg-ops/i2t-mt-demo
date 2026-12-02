@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 Dockerfile
 .dockerignore
+# Model weights: mount them as a volume instead of sending them to the build.
+checkpoints/

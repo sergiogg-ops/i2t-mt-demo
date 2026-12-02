@@ -2,6 +2,7 @@ import io
 import os
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import fastapi
 from fastapi import File, Form, HTTPException, UploadFile
@@ -21,10 +22,35 @@ def env(name: str, default: str | None = None) -> str | None:
     return os.environ.get(name) or default
 
 
+APP_DIR = Path(__file__).resolve().parent
+
+
+def resolve_model(name: str) -> str:
+    """Model to load: a local directory or a Hugging Face Hub id.
+
+    Relative paths are tried against the working directory and then against
+    this file's directory, so "checkpoints/..." works however the app is
+    started (and in Docker, where back/checkpoints is mounted at
+    /app/checkpoints). Anything that looks like a path but does not exist
+    fails here with a clear message instead of a confusing Hub error.
+    """
+    for candidate in (Path(name).expanduser(), APP_DIR / name):
+        if candidate.is_dir():
+            return str(candidate.resolve())
+    looks_local = name.startswith(("/", ".", "~")) or name.count("/") > 1
+    if looks_local:
+        raise FileNotFoundError(
+            f"Model directory '{name}' not found. Local models must be under "
+            f"{APP_DIR / 'checkpoints'} and referenced as 'checkpoints/<dir>'; "
+            "with Docker, that folder (or MODELS_DIR) is mounted at /app/checkpoints."
+        )
+    return name  # Hugging Face Hub id, e.g. "facebook/m2m100_1.2B"
+
+
 PORT = int(env("PORT", 8000))
 TOKEN = env("HF_TOKEN")
-IMG_MODEL_NAME = env("IMG_MODEL_NAME", "Qwen/Qwen3.5-4B")
-TEXT_MODEL_NAME = env("TEXT_MODEL_NAME", "facebook/m2m100_1.2B")
+IMG_MODEL_NAME = resolve_model(env("IMG_MODEL_NAME", "Qwen/Qwen3.5-4B"))
+TEXT_MODEL_NAME = resolve_model(env("TEXT_MODEL_NAME", "facebook/m2m100_1.2B"))
 PIVOT_LANGUAGE = env("PIVOT_LANGUAGE", "English")
 DEVICE = env("DEVICE") or torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_LENGTH = int(env("MAX_LENGTH", 512))
@@ -64,6 +90,7 @@ async def lifespan(app: fastapi.FastAPI):
         pivot_lang=PIVOT_LANGUAGE,
         device=DEVICE,
         max_length=MAX_LENGTH,
+        token=TOKEN,
     )
     yield
 

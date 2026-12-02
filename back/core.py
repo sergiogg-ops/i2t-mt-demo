@@ -144,9 +144,9 @@ class QwenVL:
         return gen_txt
 
 class M2M100Model:
-    def __init__(self, model_name, device=None, max_length=512, **kargs):
-        self.model = M2M100ForConditionalGeneration.from_pretrained(model_name)
-        self.tokenizer = M2M100Tokenizer.from_pretrained(self.model)
+    def __init__(self, model_name, device=None, max_length=512, token=None, **kargs):
+        self.model = M2M100ForConditionalGeneration.from_pretrained(model_name, token=token)
+        self.tokenizer = M2M100Tokenizer.from_pretrained(model_name, token=token)
 
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.model.to(self.device)
@@ -154,15 +154,19 @@ class M2M100Model:
 
     def generate(self, batch, src_lang, tgt_lang, **kwargs):
         self.tokenizer.src_lang = src_lang
-        encoded = self.tokenizer(batch, return_tensors="pt").to(self.device)
-        generated_tokens = self.model.generate(**encoded, forced_bos_token_id=self.tokenizer.get_lang_id(tgt_lang))
+        encoded = self.tokenizer(batch, return_tensors="pt", padding=True).to(self.device)
+        generated_tokens = self.model.generate(
+            **encoded,
+            forced_bos_token_id=self.tokenizer.get_lang_id(tgt_lang),
+            max_new_tokens=self.max_length,
+        )
         gen_txt = self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)
         return gen_txt
 
 class CoreModel:
-    def __init__(self, img_model_name, text_model_name, prompt, pivot_lang="English", device=None, max_length=512):
-        self.img_model = QwenVL(img_model_name, prompt, device=device, max_length=max_length)
-        self.text_model = M2M100Model(text_model_name, device=device, max_length=max_length)
+    def __init__(self, img_model_name, text_model_name, prompt, pivot_lang="English", device=None, max_length=512, token=None):
+        self.img_model = QwenVL(img_model_name, prompt, device=device, max_length=max_length, token=token)
+        self.text_model = M2M100Model(text_model_name, device=device, max_length=max_length, token=token)
         self.pivot_lang = pivot_lang
 
     def generate(self, batch, src_lang, tgt_lang, **kwargs):
