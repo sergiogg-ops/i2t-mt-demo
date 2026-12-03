@@ -52,7 +52,14 @@ TOKEN = env("HF_TOKEN")
 IMG_MODEL_NAME = resolve_model(env("IMG_MODEL_NAME", "Qwen/Qwen3.5-4B"))
 TEXT_MODEL_NAME = resolve_model(env("TEXT_MODEL_NAME", "facebook/m2m100_1.2B"))
 PIVOT_LANGUAGE = env("PIVOT_LANGUAGE", "English")
-DEVICE = env("DEVICE") or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+DEVICE = env("DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+# Each model can go on its own GPU (e.g. two 8GB cards); both default to DEVICE.
+IMG_DEVICE = env("IMG_DEVICE", "cuda:0" if torch.cuda.device_count() > 1 else DEVICE)
+TEXT_DEVICE = env("TEXT_DEVICE", "cuda:1" if torch.cuda.device_count() > 1 else DEVICE)
+# bitsandbytes quantization: "4bit", "8bit" or "none".
+IMG_QUANTIZATION = env("IMG_QUANTIZATION", "4bit")
+TEXT_QUANTIZATION = env("TEXT_QUANTIZATION", "none")
+MAX_PIXELS = int(env("MAX_PIXELS", 1024 * 1024))  # PIL.Image.MAX_IMAGE_PIXELS
 MAX_LENGTH = int(env("MAX_LENGTH", 512))
 PROMPT = env("PROMPT")
 if not PROMPT:
@@ -88,8 +95,12 @@ async def lifespan(app: fastapi.FastAPI):
         text_model_name=TEXT_MODEL_NAME,
         prompt=PROMPT,
         pivot_lang=PIVOT_LANGUAGE,
-        device=DEVICE,
+        img_device=IMG_DEVICE,
+        text_device=TEXT_DEVICE,
+        img_quantization=IMG_QUANTIZATION,
+        text_quantization=TEXT_QUANTIZATION,
         max_length=MAX_LENGTH,
+        max_pixels=MAX_PIXELS,
         token=TOKEN,
     )
     yield

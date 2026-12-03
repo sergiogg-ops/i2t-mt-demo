@@ -1,6 +1,14 @@
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from transformers import AutoProcessor, AutoModelForMultimodalLM, M2M100ForConditionalGeneration, M2M100Tokenizer
+
+# Hub kernels (e.g. kernels-community/fla for Qwen3.5's linear attention) are Triton
+# builds that fail on older GPUs/drivers ("device kernel image is invalid" on Turing
+# with CUDA 11.8): use the PyTorch implementations instead. Set USE_HUB_KERNELS=YES
+# to re-enable them on newer hardware. Must be set before transformers is imported.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
+from transformers import AutoProcessor, AutoModelForMultimodalLM, M2M100ForConditionalGeneration, M2M100Tokenizer, BitsAndBytesConfig
 from PIL import Image
 import torch
 
@@ -16,6 +24,49 @@ LANG2CODE = {
     "Chinese": "zh",
     "Japanese": "ja",
 }
+
+def quantization_config(quantization, skip_modules=None):
+    """
+    bitsandbytes config for "4bit" (NF4), "8bit" (LLM.int8) or None/"none" (no quantization).
+
+    :param skip_modules: Modules left in full precision (e.g. the vision tower).
+    """
+    if not quantization or quantization == "none":
+        return None
+    if quantization == "4bit":
+        return BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            llm_int8_skip_modules=skip_modules,
+        )
+    if quantization == "8bit":
+        return BitsAndBytesConfig(load_in_8bit=True, llm_int8_skip_modules=skip_modules)
+    raise ValueError(f"Unknown quantization '{quantization}', expected '4bit', '8bit' or 'none'.")
+
+
+def load_model(cls, model_name, device, quantization=None, skip_modules=None, token=None):
+    """
+    Load a model on a single device, quantized if asked for.
+    Quantized models are placed while loading (they cannot be moved with .to()).
+    """
+    device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    q_config = quantization_config(quantization, skip_modules)
+    if q_config is not None and device.type != "cuda":
+        raise ValueError("bitsandbytes quantization needs a CUDA device.")
+    model = cls.from_pretrained(
+        model_name,
+        dtype=torch.bfloat16,
+        quantization_config=q_config,
+        device_map={"": device} if q_config is not None else None,
+        token=token,
+    )
+    if q_config is None:
+        model.to(device)
+    model.eval()
+    return model, device
+
 
 class Prompter(ABC):
     def __init__(self):
@@ -62,20 +113,19 @@ class QwenPrompter(SimplePrompter):
                 )
     
 class QwenVL:
-    def __init__(self, model_name, prompt, device=None, max_length=512, token=None, **kargs):
-        self.model = AutoModelForMultimodalLM.from_pretrained(
-            model_name,
-            dtype=torch.bfloat16,
-            token=token,
+    def __init__(self, model_name, prompt, device="cuda:0", max_length=512, max_pixels=1024 * 1024, token=None, quantization="4bit", **kargs):
+        # The vision tower is small and sensitive to quantization: keep it in bf16.
+        self.model, self.device = load_model(
+            AutoModelForMultimodalLM, model_name, device, quantization,
+            skip_modules=["visual", "lm_head"], token=token,
         )
         self.processor = AutoProcessor.from_pretrained(
             model_name,
-            token=token
+            token=token,
+            max_pixels=max_pixels,
         )
         # batched generation with decoder-only models needs left padding
         self.processor.tokenizer.padding_side = 'left'
-        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
-        self.model.to(self.device)
         self.prompter = QwenPrompter(prompt)
         self.max_length = max_length
 
@@ -144,12 +194,12 @@ class QwenVL:
         return gen_txt
 
 class M2M100Model:
-    def __init__(self, model_name, device=None, max_length=512, token=None, **kargs):
-        self.model = M2M100ForConditionalGeneration.from_pretrained(model_name, token=token)
+    def __init__(self, model_name, device="cuda:1", max_length=512, token=None, quantization=None, **kargs):
+        self.model, self.device = load_model(
+            M2M100ForConditionalGeneration, model_name, device, quantization,
+            skip_modules=["lm_head"], token=token,
+        )
         self.tokenizer = M2M100Tokenizer.from_pretrained(model_name, token=token)
-
-        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
-        self.model.to(self.device)
         self.max_length = max_length
 
     def generate(self, batch, src_lang, tgt_lang, **kwargs):
@@ -164,9 +214,13 @@ class M2M100Model:
         return gen_txt
 
 class CoreModel:
-    def __init__(self, img_model_name, text_model_name, prompt, pivot_lang="English", device=None, max_length=512, token=None):
-        self.img_model = QwenVL(img_model_name, prompt, device=device, max_length=max_length, token=token)
-        self.text_model = M2M100Model(text_model_name, device=device, max_length=max_length, token=token)
+    def __init__(self, img_model_name, text_model_name, prompt, pivot_lang="English",
+                 img_device="cuda:0", text_device="cuda:1", img_quantization="4bit", text_quantization=None,
+                 max_length=512, max_pixels=1024 * 1024, token=None):
+        self.img_model = QwenVL(img_model_name, prompt, device=img_device, max_length=max_length,
+                                max_pixels=max_pixels, token=token, quantization=img_quantization)
+        self.text_model = M2M100Model(text_model_name, device=text_device, max_length=max_length,
+                                      token=token, quantization=text_quantization)
         self.pivot_lang = pivot_lang
 
     def generate(self, batch, src_lang, tgt_lang, **kwargs):
