@@ -120,6 +120,7 @@ h2 {
 }
 
 .langs { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.langs[hidden] { display: none; }
 .langs label {
   display: flex;
   flex-direction: column;
