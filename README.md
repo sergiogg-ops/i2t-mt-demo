@@ -100,6 +100,8 @@ SITE_HOSTS="optimus.prhlt.upv.es, localhost" docker compose up --build
 |---|---|---|
 | `SITE_HOSTS` | `localhost` | Hostnames the certificate is issued for (comma-separated) |
 | `HTTPS_PORT` / `HTTP_PORT` | `8443` / `8080` | Host ports of the proxy |
+| `TLS` | `internal` | `internal` (Caddy's local CA) or `"/certs/<cert> /certs/<key>"` for a real certificate |
+| `CERTS_DIR` | `./proxy/certs` | Host folder mounted at `/certs` in the proxy |
 | `BACKEND_UPSTREAM` | `back:8000` | Backend as seen from the proxy: `back:8000`, `http://gpu-host:8001` (another machine), or `host.docker.internal:8001` (this machine, outside Docker) |
 
 Leave `API_URL` unset (it defaults to `/api` under compose); a full `http://` URL would be
@@ -117,4 +119,17 @@ or OS trust store (it stays valid across restarts, kept in the `caddy-data` volu
 
 ```bash
 docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+# docker-compose v1 has no cp: docker cp $(docker-compose ps -q proxy):/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+```
+
+In Firefox: Settings → Privacy & Security → Certificates → View Certificates → Authorities →
+Import, and tick "Trust this CA to identify websites". This is the only way past the warning
+for hosts with HSTS, where the browser offers no "accept the risk" button.
+
+For a certificate every browser trusts without setup, get one for the hostname (e.g. from
+the university's certificate service), copy the full chain and the key into `proxy/certs/`
+and set:
+
+```bash
+TLS="/certs/fullchain.pem /certs/privkey.pem" SITE_HOSTS=demosmt.prhlt.upv.es docker compose up --build front proxy
 ```

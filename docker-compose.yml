@@ -85,6 +85,9 @@ services:
       # on this machine outside Docker).
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-back:8000}
       FRONTEND_UPSTREAM: front:5500
+      # "internal" (Caddy's local CA) or a real certificate and key from
+      # CERTS_DIR, e.g. TLS="/certs/fullchain.pem /certs/privkey.pem".
+      TLS: ${TLS:-internal}
     ports:
       - "${HTTPS_PORT:-8443}:443"
       - "${HTTP_PORT:-8080}:80"
@@ -92,6 +95,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CERTS_DIR:-./proxy/certs}:/certs:ro
       # Caddy's local CA and certificates: kept so the certificate (and any
       # root installed in browsers) stays valid across restarts.
       - caddy-data:/data
