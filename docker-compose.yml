@@ -1,7 +1,8 @@
 # Launch everything:        docker compose up --build
+#   then open https://<host>:8443 (or http://<host>:8080)
 # Only one side (e.g. when front and back are on different machines):
 #   GPU machine:            docker compose up --build back
-#   frontend machine:       docker compose up --build front
+#   frontend machine:       BACKEND_UPSTREAM=http://gpu-host:8000 docker compose up --build front proxy
 #
 # Settings come from the shell or from .env next to this file (optional).
 # To use a per-service file instead:  docker compose --env-file back/.env up back
@@ -58,7 +59,10 @@ services:
     build: ./front
     environment:
       # Backend URL as reached from the user's browser (not from this container).
-      API_URL: ${API_URL:-http://localhost:8000}
+      # The default "/api" goes through the proxy service below (same address
+      # as the page, works over HTTPS). Set a full URL only when serving the
+      # frontend without the proxy.
+      API_URL: ${API_URL:-/api}
       FRONT_HOST: 0.0.0.0
       # Same port inside and outside the container, so the startup log shows
       # the address to open.
@@ -67,5 +71,32 @@ services:
       - "${FRONT_PORT:-5500}:${FRONT_PORT:-5500}"
     restart: unless-stopped
 
+  # HTTPS entry point: frontend at /, backend at /api/. Open
+  # https://<host>:${HTTPS_PORT} (or http://<host>:${HTTP_PORT}).
+  proxy:
+    image: caddy:2.8
+    environment:
+      # Hostnames for the HTTPS certificate, e.g. "optimus.prhlt.upv.es, localhost".
+      SITE_HOSTS: ${SITE_HOSTS:-localhost}
+      # Backend as seen from this container: back:8000 (the service above),
+      # http://other-host:port, or host.docker.internal:port (backend running
+      # on this machine outside Docker).
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-back:8000}
+      FRONTEND_UPSTREAM: front:${FRONT_PORT:-5500}
+    ports:
+      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTP_PORT:-8080}:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Caddy's local CA and certificates: kept so the certificate (and any
+      # root installed in browsers) stays valid across restarts.
+      - caddy-data:/data
+    depends_on:
+      - front
+    restart: unless-stopped
+
 volumes:
   hf-cache:
+  caddy-data:

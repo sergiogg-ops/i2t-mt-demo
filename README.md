@@ -84,3 +84,37 @@ works both with and without Docker. A LoRA adapter must be merged first:
 `python back/merge_lora.py back/checkpoints/<exp>/final`.
 
 Model weights are cached in the `hf-cache` volume, so only the first start downloads them.
+
+## HTTPS (internal network)
+
+The `proxy` service (Caddy, config in `proxy/Caddyfile`) is the single entry point:
+it serves the frontend at `/` and the backend at `/api/`, over HTTPS and plain HTTP.
+The page and the API share one address, so there is no mixed-content blocking and no CORS.
+
+```bash
+SITE_HOSTS="optimus.prhlt.upv.es, localhost" docker compose up --build
+# open https://optimus.prhlt.upv.es:8443   (or http://...:8080)
+```
+
+| Variable | Default | Description |
+|---|---|---|
+| `SITE_HOSTS` | `localhost` | Hostnames the certificate is issued for (comma-separated) |
+| `HTTPS_PORT` / `HTTP_PORT` | `8443` / `8080` | Host ports of the proxy |
+| `BACKEND_UPSTREAM` | `back:8000` | Backend as seen from the proxy: `back:8000`, `http://gpu-host:8001` (another machine), or `host.docker.internal:8001` (this machine, outside Docker) |
+
+Leave `API_URL` unset (it defaults to `/api` under compose); a full `http://` URL would be
+blocked by browsers on the HTTPS page.
+
+Frontend and proxy on one machine, backend on another:
+
+```bash
+BACKEND_UPSTREAM=http://mtgpu2.prhlt.upv.es:8001 SITE_HOSTS=optimus.prhlt.upv.es docker compose up --build front proxy
+```
+
+The certificate comes from Caddy's own local CA, so browsers show a warning until its root
+certificate is trusted. To remove the warning, export the root and install it in the browser
+or OS trust store (it stays valid across restarts, kept in the `caddy-data` volume):
+
+```bash
+docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+```

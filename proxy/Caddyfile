@@ -1,0 +1,37 @@
+# Single entry point for the demo: serves the frontend at / and the backend
+# API at /api/, over HTTPS (Caddy's internal CA) and plain HTTP.
+#
+# Settings (environment, see docker-compose.yml):
+#   SITE_HOSTS        hostnames the HTTPS certificate is issued for,
+#                     comma-separated, e.g. "optimus.prhlt.upv.es, localhost"
+#   BACKEND_UPSTREAM  where the backend listens, as seen from this container:
+#                     back:8000 (compose service), http://host:port (another
+#                     machine) or host.docker.internal:port (this machine,
+#                     outside Docker)
+#   FRONTEND_UPSTREAM where the frontend listens (default front:5500)
+
+{
+	# Plain HTTP is served below on purpose; don't redirect it to HTTPS.
+	auto_https disable_redirects
+}
+
+(routes) {
+	# /api/languages -> backend /languages, /api/translate -> /translate
+	handle_path /api/* {
+		reverse_proxy {$BACKEND_UPSTREAM}
+	}
+	handle {
+		reverse_proxy {$FRONTEND_UPSTREAM}
+	}
+}
+
+# HTTPS with a certificate from Caddy's own local CA. Browsers warn about it
+# until its root certificate is installed (see README).
+{$SITE_HOSTS} {
+	tls internal
+	import routes
+}
+
+http:// {
+	import routes
+}

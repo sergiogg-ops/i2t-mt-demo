@@ -17,6 +17,9 @@ const copyBtn = document.getElementById("copy-btn");
 
 let currentFile = null;
 
+// Copyright year in the footer: always the current year.
+document.getElementById("copyright-year").textContent = new Date().getFullYear();
+
 // Populate the language dropdowns from the backend's allowed list.
 async function loadLanguages() {
   try {
