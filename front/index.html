@@ -3,27 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Image-to-Text Translation · ValgrAI · PRHLT</title>
+  <title>Traductor Xinencià · Valencianía</title>
   <link rel="icon" type="image/svg+xml" href="assets/valgrai/Icono%20valgrAi_Positivo_cuadrado.svg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="logo logo-valgrai" href="https://valgrai.es" target="_blank" rel="noopener">
+  <!-- Founding entities, with the Valencianía logo in the middle. To add one,
+       copy an <a class="funder"> block and point it at a logo in assets/
+       (logos are scaled to the same height). -->
+  <header class="funders">
+    <div class="funders-inner">
+      <a class="funder" href="https://valgrai.es" target="_blank" rel="noopener">
         <img src="assets/valgrai/Marca%20valgrAI%2Bclaim%20horizontal_Positivo.svg"
              alt="ValgrAI – Valencian Graduate School and Research Network of Artificial Intelligence">
       </a>
-      <a class="logo logo-prhlt" href="https://www.prhlt.upv.es" target="_blank" rel="noopener">
-        <img src="assets/prhlt_logo.png"
-             alt="PRHLT – Pattern Recognition and Human Language Technology Research Center">
+      <span class="funder project">
+        <img src="assets/valenciania/logo_azul.svg" alt="Valencianía">
+      </span>
+      <a class="funder" href="https://www.upv.es" target="_blank" rel="noopener">
+        <img src="assets/logo-upv.svg"
+             alt="UPV - Universitat Politècnica de València">
       </a>
     </div>
   </header>
 
   <section class="hero">
     <div class="hero-inner">
-      <h1>Image-to-Text Translation</h1>
+      <h1>Traductor Xinencià</h1>
       <p>Upload an image with text to get its translation.</p>
     </div>
   </section>
@@ -63,10 +69,22 @@
     </section>
   </main>
 
+  <!-- Bottom banner: founder logo | funding statement | copyright statement.
+       Replace the placeholders; the logo goes in as
+       <img src="assets/your_logo.svg" alt="Founder name">. -->
   <footer class="site-footer">
-    Valencian Graduate School and Research Network of Artificial Intelligence
-    <span class="sep">·</span>
-    Pattern Recognition and Human Language Technology Research Center
+    <div class="footer-inner">
+      <div class="footer-logo">
+        <img src="assets/pantalla-4.svg"
+             alt="Generalitat Valenciana">
+      </div>
+      <p class="footer-funding">
+        [Funding statement — e.g. funding body, programme and grant reference.]
+      </p>
+      <p class="footer-copyright">
+        © <span id="copyright-year">2026</span> PRHLT RESEARCH CENTER - UPV
+      </p>
+    </div>
   </footer>
 
   <script src="config.js"></script>

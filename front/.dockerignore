@@ -1,3 +1,5 @@
 .env
 Dockerfile
 .dockerignore
+# Brand kit sources (41 MB): only assets/ is used by the page.
+Imagen y plantillas/

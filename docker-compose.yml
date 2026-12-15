@@ -1,7 +1,7 @@
 # Launch everything:        docker compose up --build
 # Only one side (e.g. when front and back are on different machines):
 #   GPU machine:            docker compose up --build back
-#   frontend machine:       docker compose up --build front
+#   frontend machine:       API_URL=http://gpu-host:8000 docker compose up --build front
 #
 # Settings come from the shell or from .env next to this file (optional).
 # To use a per-service file instead:  docker compose --env-file back/.env up back

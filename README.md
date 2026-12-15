@@ -42,7 +42,7 @@ API_URL=http://backend-host:8000 python serve.py --port 5500
 
 Then open `http://<front-host>:5500`. Alternatives:
 
-- Set `apiUrl` in `front/config.js` and serve the folder with any static server (nginx, `python -m http.server`, ...).
+- Serve the folder with any static server; `apiUrl` in `front/config.js` (default `"api"`, see [Behind nginx](#behind-nginx-https)) sets the backend URL.
 - Override per visit with `?api=http://backend-host:8000` in the page URL.
 
 The backend URL must be reachable **from the user's browser**, not just from the frontend machine.
@@ -84,3 +84,19 @@ works both with and without Docker. A LoRA adapter must be merged first:
 `python back/merge_lora.py back/checkpoints/<exp>/final`.
 
 Model weights are cached in the `hf-cache` volume, so only the first start downloads them.
+
+## Behind nginx (HTTPS)
+
+The frontend is static files, so an existing nginx can serve them directly (no
+`serve.py`). With `apiUrl: "api"` in `front/config.js` (the default), API calls go to
+`<page>/api/`; forward that path to the backend, e.g. for a demo at `/xinencia/`:
+
+```nginx
+location ^~ /xinencia/api/ {
+    proxy_pass http://gpu-host:8000/;   # trailing / strips the /xinencia/api prefix
+    client_max_body_size 20m;           # nginx's 1 MB default rejects most photos
+    proxy_read_timeout 300s;
+}
+```
+
+Open the page with the trailing slash (`https://host/xinencia/`).
