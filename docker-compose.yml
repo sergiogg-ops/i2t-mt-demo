@@ -1,8 +1,7 @@
 # Launch everything:        docker compose up --build
-#   then open https://<host>:8443 (or http://<host>:8080)
 # Only one side (e.g. when front and back are on different machines):
 #   GPU machine:            docker compose up --build back
-#   frontend machine:       BACKEND_UPSTREAM=http://gpu-host:8000 docker compose up --build front proxy
+#   frontend machine:       API_URL=http://gpu-host:8000 docker compose up --build front
 #
 # Settings come from the shell or from .env next to this file (optional).
 # To use a per-service file instead:  docker compose --env-file back/.env up back
@@ -59,50 +58,14 @@ services:
     build: ./front
     environment:
       # Backend URL as reached from the user's browser (not from this container).
-      # The default "/api" goes through the proxy service below (same address
-      # as the page, works over HTTPS). Set a full URL only when serving the
-      # frontend without the proxy.
-      API_URL: ${API_URL:-/api}
+      API_URL: ${API_URL:-http://localhost:8000}
       FRONT_HOST: 0.0.0.0
-      FRONT_PORT: 5500
-    # Not published on the host: users reach the frontend through the proxy
-    # (HTTPS_PORT / HTTP_PORT). Its "Serving frontend on ...:5500" log line is
-    # the address inside Docker's network. To serve it directly without the
-    # proxy, add:  ports: ["5500:5500"]  (and set API_URL to the backend URL).
-    expose:
-      - "5500"
-    restart: unless-stopped
-
-  # HTTPS entry point: frontend at /, backend at /api/. Open
-  # https://<host>:${HTTPS_PORT} (or http://<host>:${HTTP_PORT}).
-  proxy:
-    image: caddy:2.8
-    environment:
-      # Hostnames for the HTTPS certificate, e.g. "optimus.prhlt.upv.es, localhost".
-      SITE_HOSTS: ${SITE_HOSTS:-localhost}
-      # Backend as seen from this container: back:8000 (the service above),
-      # http://other-host:port, or host.docker.internal:port (backend running
-      # on this machine outside Docker).
-      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-back:8000}
-      FRONTEND_UPSTREAM: front:5500
-      # "internal" (Caddy's local CA) or a real certificate and key from
-      # CERTS_DIR, e.g. TLS="/certs/fullchain.pem /certs/privkey.pem".
-      TLS: ${TLS:-internal}
+      # Same port inside and outside the container, so the startup log shows
+      # the address to open.
+      FRONT_PORT: ${FRONT_PORT:-5500}
     ports:
-      - "${HTTPS_PORT:-8443}:443"
-      - "${HTTP_PORT:-8080}:80"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${CERTS_DIR:-./proxy/certs}:/certs:ro
-      # Caddy's local CA and certificates: kept so the certificate (and any
-      # root installed in browsers) stays valid across restarts.
-      - caddy-data:/data
-    depends_on:
-      - front
+      - "${FRONT_PORT:-5500}:${FRONT_PORT:-5500}"
     restart: unless-stopped
 
 volumes:
   hf-cache:
-  caddy-data:

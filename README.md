@@ -42,7 +42,7 @@ API_URL=http://backend-host:8000 python serve.py --port 5500
 
 Then open `http://<front-host>:5500`. Alternatives:
 
-- Set `apiUrl` in `front/config.js` and serve the folder with any static server (nginx, `python -m http.server`, ...).
+- Serve the folder with any static server; `apiUrl` in `front/config.js` (default `"api"`, see [Behind nginx](#behind-nginx-https)) sets the backend URL.
 - Override per visit with `?api=http://backend-host:8000` in the page URL.
 
 The backend URL must be reachable **from the user's browser**, not just from the frontend machine.
@@ -55,7 +55,7 @@ Requires Docker Compose; the backend also needs an NVIDIA GPU with the
 ```bash
 docker compose up --build          # backend + frontend on this machine
 docker compose up --build back     # only the backend (GPU machine)
-docker compose up --build front proxy    # only the frontend (+ HTTPS proxy)
+docker compose up --build front    # only the frontend
 ```
 
 Compose takes settings from the shell and from the `.env` next to
@@ -72,7 +72,7 @@ Besides the variables above:
 | Variable | Default | Description |
 |---|---|---|
 | `BACK_PORT` | `8000` | Host port published for the backend |
-| `HTTPS_PORT` / `HTTP_PORT` | `8443` / `8080` | Host ports of the proxy, the entry point for users (the frontend itself is not published) |
+| `FRONT_PORT` | `5500` | Host port published for the frontend |
 | `API_URL` | `http://localhost:8000` | Backend URL as seen from the browser; must match the backend host and `BACK_PORT` |
 | `PROMPT_FILE` | `./back/prompt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
 | `MODELS_DIR` | `./back/checkpoints` | Host folder with local models, mounted at `/app/checkpoints` |
@@ -85,51 +85,18 @@ works both with and without Docker. A LoRA adapter must be merged first:
 
 Model weights are cached in the `hf-cache` volume, so only the first start downloads them.
 
-## HTTPS (internal network)
+## Behind nginx (HTTPS)
 
-The `proxy` service (Caddy, config in `proxy/Caddyfile`) is the single entry point:
-it serves the frontend at `/` and the backend at `/api/`, over HTTPS and plain HTTP.
-The page and the API share one address, so there is no mixed-content blocking and no CORS.
+The frontend is static files, so an existing nginx can serve them directly (no
+`serve.py`). With `apiUrl: "api"` in `front/config.js` (the default), API calls go to
+`<page>/api/`; forward that path to the backend, e.g. for a demo at `/xinencia/`:
 
-```bash
-SITE_HOSTS="optimus.prhlt.upv.es, localhost" docker compose up --build
-# open https://optimus.prhlt.upv.es:8443   (or http://...:8080)
+```nginx
+location ^~ /xinencia/api/ {
+    proxy_pass http://gpu-host:8000/;   # trailing / strips the /xinencia/api prefix
+    client_max_body_size 20m;           # nginx's 1 MB default rejects most photos
+    proxy_read_timeout 300s;
+}
 ```
 
-| Variable | Default | Description |
-|---|---|---|
-| `SITE_HOSTS` | `localhost` | Hostnames the certificate is issued for (comma-separated) |
-| `HTTPS_PORT` / `HTTP_PORT` | `8443` / `8080` | Host ports of the proxy |
-| `TLS` | `internal` | `internal` (Caddy's local CA) or `"/certs/<cert> /certs/<key>"` for a real certificate |
-| `CERTS_DIR` | `./proxy/certs` | Host folder mounted at `/certs` in the proxy |
-| `BACKEND_UPSTREAM` | `back:8000` | Backend as seen from the proxy: `back:8000`, `http://gpu-host:8001` (another machine), or `host.docker.internal:8001` (this machine, outside Docker) |
-
-Leave `API_URL` unset (it defaults to `/api` under compose); a full `http://` URL would be
-blocked by browsers on the HTTPS page.
-
-Frontend and proxy on one machine, backend on another:
-
-```bash
-BACKEND_UPSTREAM=http://mtgpu2.prhlt.upv.es:8001 SITE_HOSTS=optimus.prhlt.upv.es docker compose up --build front proxy
-```
-
-The certificate comes from Caddy's own local CA, so browsers show a warning until its root
-certificate is trusted. To remove the warning, export the root and install it in the browser
-or OS trust store (it stays valid across restarts, kept in the `caddy-data` volume):
-
-```bash
-docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
-# docker-compose v1 has no cp: docker cp $(docker-compose ps -q proxy):/data/caddy/pki/authorities/local/root.crt caddy-root.crt
-```
-
-In Firefox: Settings → Privacy & Security → Certificates → View Certificates → Authorities →
-Import, and tick "Trust this CA to identify websites". This is the only way past the warning
-for hosts with HSTS, where the browser offers no "accept the risk" button.
-
-For a certificate every browser trusts without setup, get one for the hostname (e.g. from
-the university's certificate service), copy the full chain and the key into `proxy/certs/`
-and set:
-
-```bash
-TLS="/certs/fullchain.pem /certs/privkey.pem" SITE_HOSTS=demosmt.prhlt.upv.es docker compose up --build front proxy
-```
+Open the page with the trailing slash (`https://host/xinencia/`).
