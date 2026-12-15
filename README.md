@@ -55,7 +55,7 @@ Requires Docker Compose; the backend also needs an NVIDIA GPU with the
 ```bash
 docker compose up --build          # backend + frontend on this machine
 docker compose up --build back     # only the backend (GPU machine)
-docker compose up --build front    # only the frontend
+docker compose up --build front proxy    # only the frontend (+ HTTPS proxy)
 ```
 
 Compose takes settings from the shell and from the `.env` next to
@@ -72,7 +72,7 @@ Besides the variables above:
 | Variable | Default | Description |
 |---|---|---|
 | `BACK_PORT` | `8000` | Host port published for the backend |
-| `FRONT_PORT` | `5500` | Host port published for the frontend |
+| `HTTPS_PORT` / `HTTP_PORT` | `8443` / `8080` | Host ports of the proxy, the entry point for users (the frontend itself is not published) |
 | `API_URL` | `http://localhost:8000` | Backend URL as seen from the browser; must match the backend host and `BACK_PORT` |
 | `PROMPT_FILE` | `./back/prompt.txt` | Host prompt file mounted into the backend (`PROMPT` is set by compose) |
 | `MODELS_DIR` | `./back/checkpoints` | Host folder with local models, mounted at `/app/checkpoints` |

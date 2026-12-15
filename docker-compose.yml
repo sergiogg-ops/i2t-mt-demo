@@ -64,11 +64,13 @@ services:
       # frontend without the proxy.
       API_URL: ${API_URL:-/api}
       FRONT_HOST: 0.0.0.0
-      # Same port inside and outside the container, so the startup log shows
-      # the address to open.
-      FRONT_PORT: ${FRONT_PORT:-5500}
-    ports:
-      - "${FRONT_PORT:-5500}:${FRONT_PORT:-5500}"
+      FRONT_PORT: 5500
+    # Not published on the host: users reach the frontend through the proxy
+    # (HTTPS_PORT / HTTP_PORT). Its "Serving frontend on ...:5500" log line is
+    # the address inside Docker's network. To serve it directly without the
+    # proxy, add:  ports: ["5500:5500"]  (and set API_URL to the backend URL).
+    expose:
+      - "5500"
     restart: unless-stopped
 
   # HTTPS entry point: frontend at /, backend at /api/. Open
@@ -82,7 +84,7 @@ services:
       # http://other-host:port, or host.docker.internal:port (backend running
       # on this machine outside Docker).
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-back:8000}
-      FRONTEND_UPSTREAM: front:${FRONT_PORT:-5500}
+      FRONTEND_UPSTREAM: front:5500
     ports:
       - "${HTTPS_PORT:-8443}:443"
       - "${HTTP_PORT:-8080}:80"

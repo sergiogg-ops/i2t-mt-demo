@@ -9,7 +9,6 @@
 #                     machine) or host.docker.internal:port (this machine,
 #                     outside Docker)
 #   FRONTEND_UPSTREAM where the frontend listens (default front:5500)
-
 {
 	# Plain HTTP is served below on purpose; don't redirect it to HTTPS.
 	auto_https disable_redirects
